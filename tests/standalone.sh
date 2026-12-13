@@ -17,7 +17,7 @@ ROOT_FIREFOX="$WORK/Firefox with spaces"
 mkdir -p "$ROOT_FIREFOX/defaults/pref"
 cat > "$ROOT_FIREFOX/firefox" <<'FIREFOX'
 #!/bin/sh
-echo 'Mozilla Firefox 160.0'
+echo 'Mozilla Firefox 162.0'
 FIREFOX
 chmod +x "$ROOT_FIREFOX/firefox"
 printf 'original configuration\n' > "$ROOT_FIREFOX/defaults/pref/autoconfig.js"
@@ -44,18 +44,22 @@ grep -q 'non-empty executable path' "$WORK/empty-path"
 
 cat > "$ROOT_FIREFOX/firefox" <<'FIREFOX'
 #!/bin/sh
-echo 'Mozilla Firefox 161.0'
+echo 'Mozilla Firefox 163.0'
 FIREFOX
 if sh "$INSTALL" --firefox "$ROOT_FIREFOX/firefox" > "$WORK/unsupported" 2>&1; then
-  echo 'Firefox 161 should not be modified' >&2
+  echo 'Unverified Firefox 163 should not be modified' >&2
   exit 1
 fi
-grep -q 'Firefox 161+' "$WORK/unsupported"
+grep -q 'Firefox 163+' "$WORK/unsupported"
 test ! -e "$ROOT_FIREFOX/mozilla.cfg"
+if grep -q 'Restart Firefox' "$WORK/unsupported"; then
+  echo 'A rejected installation should not instruct the user to restart.' >&2
+  exit 1
+fi
 
 cat > "$ROOT_FIREFOX/firefox" <<'FIREFOX'
 #!/bin/sh
-echo 'Mozilla Firefox 160.0'
+echo 'Mozilla Firefox 162.0'
 FIREFOX
 printf 'unclaimed backup\n' > "$ROOT_FIREFOX/mozilla.cfg.nova-backup"
 if sh "$INSTALL" --firefox "$ROOT_FIREFOX/firefox" > "$WORK/conflict" 2>&1; then
@@ -72,7 +76,7 @@ if [ "$(uname -s)" = Linux ] && [ ! -e /Applications/Firefox.app ] &&
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/defaults/pref" "$WORK/bin" "$WORK/home"
   cat > "$APP/Contents/MacOS/firefox" <<'FIREFOX'
 #!/bin/sh
-echo 'Mozilla Firefox 160.0'
+echo 'Mozilla Firefox 162.0'
 FIREFOX
   cat > "$WORK/bin/defaults" <<'DEFAULTS'
 #!/bin/sh

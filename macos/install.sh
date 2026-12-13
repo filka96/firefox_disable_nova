@@ -49,6 +49,7 @@ fi
 
 failed=0
 found=0
+installed=0
 while IFS= read -r app; do
   [ -n "$app" ] || continue
   found=$((found + 1))
@@ -84,8 +85,8 @@ while IFS= read -r app; do
     continue
   }
 
-  if [ "$MODE" = install ] && [ "$major" -ge 161 ]; then
-    printf 'Status: Firefox 161+ does not support disabling Nova; no changes made.\n'
+  if [ "$MODE" = install ] && [ "$major" -ge 163 ]; then
+    printf 'Status: Firefox 163+ has not been verified; no changes made.\n'
     failed=1
     continue
   fi
@@ -172,6 +173,7 @@ $resources/mozilla.cfg|$CONFIG_DIR/mozilla.cfg"
   fi
   IFS=$old_ifs
   if [ "$MODE" = install ] && [ "$install_status" -eq 0 ]; then
+    installed=1
     printf 'Status: installed. Restart Firefox to apply the change.\n'
   elif [ "$MODE" = uninstall ] && [ "$failed" -eq 0 ]; then
     printf 'Status: restored/removed AutoConfig files.\n'
@@ -179,5 +181,5 @@ $resources/mozilla.cfg|$CONFIG_DIR/mozilla.cfg"
 done < "$APPS"
 
 [ "$found" -gt 0 ] || die "No Firefox installations found."
-[ "$MODE" = uninstall ] || printf '\nRestart Firefox for changes to take effect.\n'
+[ "$MODE" = uninstall ] || [ "$installed" -eq 0 ] || printf '\nRestart Firefox for changes to take effect.\n'
 exit "$failed"

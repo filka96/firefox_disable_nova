@@ -1,14 +1,16 @@
 # Disable Firefox Nova (legacy Firefox builds)
 
-This project installs Firefox AutoConfig files that set
-`browser.nova.enabled` to `false`. It does **not** disable Nova on current
-Firefox releases: Mozilla removed/locked this switch in Firefox 161 and later.
-The scripts stop before changing files when they detect version 161 or newer.
+This project installs Firefox AutoConfig files that unlock and set
+`browser.nova.enabled` to `false`. Firefox 162 locks this preference in
+`about:config`, but AutoConfig can unlock it while the old UI is still
+included in Firefox. The new-tab Nova preference is also disabled when
+available.
 
 Mozilla announcements:
 
 - [Nova preference change](https://connect.mozilla.org/t5/discussions/firefox-s-new-design-your-feedback-and-what-s-changing-in/m-p/147462)
 - [Firefox AutoConfig documentation](https://support.mozilla.org/en-US/kb/customizing-firefox-using-autoconfig)
+- [Firefox 162 preference defaults](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/browser/app/profile/firefox.js)
 
 ## Standalone files
 
@@ -121,12 +123,11 @@ Use `--verbose` for additional diagnostics. Use elevated privileges only when
 needed for a system installation. The scripts do not invoke package managers
 or contact external servers.
 
-Only non-ESR Firefox versions below 161 are eligible for installation. ESR
-builds are reported as unsupported and left unchanged because the Nova
-preference's availability is not verified across ESR branches. The AutoConfig
-file also checks that the build exposes the boolean `browser.nova.enabled`
-preference before setting it, and reports an error rather than setting an
-unknown preference.
+Only non-ESR Firefox versions up to 162 are eligible for installation. Firefox
+163+ and ESR builds are reported as unverified and left unchanged. AutoConfig
+checks that `browser.nova.enabled` exists before unlocking and setting it;
+if Mozilla removes the old UI, changing a preference cannot restore it.
+Firefox updates may replace the installed AutoConfig files.
 
 ## Restore / uninstall
 
@@ -155,7 +156,10 @@ files whose embedded configuration has changed.
 AutoConfig's `pref()` may also set a preference in Firefox's user profile.
 Uninstall restores installation files but does not restore prior profile
 preferences. If needed, use `about:config` to reset `browser.nova.enabled`
-manually after uninstalling.
+and `browser.newtabpage.activity-stream.nova.enabled` manually before
+uninstalling; Firefox 162 locks them again after the AutoConfig is removed.
+To update an older installation of this project, first run the uninstaller
+from the same build used to install it, then use the new installer.
 
 ## Detection limits and testing
 
@@ -173,6 +177,8 @@ script's discovery list.
 
 The current environment used to prepare this repository is Linux. Shell syntax
 checks and mocked Linux/macOS install, repeat-run, restore, and version-gate
-tests passed. The Windows standalone test runs in GitHub Actions; Windows
-execution and end-to-end testing against real Firefox builds were not performed
-in the development environment.
+tests passed. The Windows CI job also downloads the official Firefox 162
+installer from Mozilla for an isolated headless integration test; the
+distributed installers themselves do not download anything. Firefox 162's
+preference definitions and AutoConfig helpers were verified against Mozilla's
+release source.

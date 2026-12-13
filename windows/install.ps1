@@ -10,6 +10,7 @@ $configDir = Join-Path $projectDir 'config'
 $autoconfigSource = Join-Path $configDir 'autoconfig.js'
 $cfgSource = Join-Path $configDir 'mozilla.cfg'
 $exitCode = 0
+$installed = $false
 if ($VerboseOutput) { $VerbosePreference = 'Continue' }
 
 function Write-Status([string]$Message) {
@@ -228,8 +229,8 @@ foreach ($executable in $candidates) {
         if (-not (Test-Path -LiteralPath $prefDir -PathType Container)) {
             throw "Unsupported installation layout: $prefDir does not exist."
         }
-        if (-not $Uninstall -and $major -ge 161) {
-            throw 'Firefox 161+ no longer supports disabling Nova; no changes made.'
+        if (-not $Uninstall -and $major -ge 163) {
+            throw 'Firefox 163+ has not been verified; no changes made.'
         }
         if (-not (Test-WriteAccess $prefDir) -or -not (Test-WriteAccess $installRoot)) {
             throw "Write access is required for $prefDir and $installRoot. Right-click the .cmd file and choose Run as administrator, or run PowerShell as an administrator."
@@ -246,6 +247,7 @@ foreach ($executable in $candidates) {
         try {
             if (Install-One $autoconfigTarget $autoconfigSource) { [void]$changed.Add($autoconfigTarget) }
             if (Install-One $cfgTarget $cfgSource) { [void]$changed.Add($cfgTarget) }
+            $installed = $true
             Write-Status 'Status: installed. Restart Firefox to apply the change.'
         } catch {
             foreach ($target in $changed) {
@@ -265,5 +267,5 @@ foreach ($executable in $candidates) {
         $exitCode = 1
     }
 }
-if (-not $Uninstall) { Write-Host 'Restart Firefox for changes to take effect.' }
+if (-not $Uninstall -and $installed) { Write-Host 'Restart Firefox for changes to take effect.' }
 exit $exitCode
