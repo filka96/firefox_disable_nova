@@ -59,7 +59,7 @@ else
   gh release create "$tag" --verify-tag --draft --title "$tag" --notes "$marker
 Standalone installers and uninstallers for Windows, macOS and Linux.
 
-Firefox 161+, ESR, Snap and Flatpak are unsupported. On macOS and Linux,
+Firefox 163+, ESR, Snap and Flatpak are unsupported. On macOS and Linux,
 downloaded files may require executable permissions and OS approval."
 fi
 

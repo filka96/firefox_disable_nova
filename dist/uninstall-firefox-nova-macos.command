@@ -25,22 +25,24 @@ pref("general.config.obscure_value", 0);
 NOVA_AUTOCONFIG_END
 cat > "$WORK/config/mozilla.cfg" <<'NOVA_MOZILLA_CFG_END'
 //
-// The Nova switch was removed/locked in Firefox 161 and later. Installers
-// reject those versions; this runtime check also avoids setting an unknown
-// preference on ESR builds that do not expose the switch.
-//
-try {
-  var novaPrefBranch = Components.classes["@mozilla.org/preferences-service;1"]
-    .getService(Components.interfaces.nsIPrefBranch);
-  if (novaPrefBranch.getPrefType("browser.nova.enabled") ===
-      Components.interfaces.nsIPrefBranch.PREF_BOOL) {
-    pref("browser.nova.enabled", false);
-  } else {
-    displayError("Disable Firefox Nova", "browser.nova.enabled is unavailable in this Firefox build.");
+// Firefox 162 locks these preferences by default. AutoConfig's exported
+// helpers work inside the default sandbox; Components is not available there.
+function disableNovaPreference(name, required) {
+  if (typeof getPref(name) !== "boolean") {
+    if (required) {
+      displayError("Disable Firefox Nova", name + " is unavailable in this Firefox build.");
+    }
+    return;
   }
-} catch (e) {
-  displayError("Disable Firefox Nova", "Could not disable Nova: " + e);
+  unlockPref(name);
+  pref(name, false);
+  if (getPref(name) !== false) {
+    displayError("Disable Firefox Nova", "Could not set " + name + " to false.");
+  }
 }
+
+disableNovaPreference("browser.nova.enabled", true);
+disableNovaPreference("browser.newtabpage.activity-stream.nova.enabled", false);
 NOVA_MOZILLA_CFG_END
 cat > "$WORK/platform/install.sh" <<'NOVA_SCRIPT_END'
 #!/bin/sh
@@ -94,6 +96,7 @@ fi
 
 failed=0
 found=0
+installed=0
 while IFS= read -r app; do
   [ -n "$app" ] || continue
   found=$((found + 1))
@@ -129,8 +132,8 @@ while IFS= read -r app; do
     continue
   }
 
-  if [ "$MODE" = install ] && [ "$major" -ge 161 ]; then
-    printf 'Status: Firefox 161+ does not support disabling Nova; no changes made.\n'
+  if [ "$MODE" = install ] && [ "$major" -ge 163 ]; then
+    printf 'Status: Firefox 163+ has not been verified; no changes made.\n'
     failed=1
     continue
   fi
@@ -217,6 +220,7 @@ $resources/mozilla.cfg|$CONFIG_DIR/mozilla.cfg"
   fi
   IFS=$old_ifs
   if [ "$MODE" = install ] && [ "$install_status" -eq 0 ]; then
+    installed=1
     printf 'Status: installed. Restart Firefox to apply the change.\n'
   elif [ "$MODE" = uninstall ] && [ "$failed" -eq 0 ]; then
     printf 'Status: restored/removed AutoConfig files.\n'
@@ -224,7 +228,7 @@ $resources/mozilla.cfg|$CONFIG_DIR/mozilla.cfg"
 done < "$APPS"
 
 [ "$found" -gt 0 ] || die "No Firefox installations found."
-[ "$MODE" = uninstall ] || printf '\nRestart Firefox for changes to take effect.\n'
+[ "$MODE" = uninstall ] || [ "$installed" -eq 0 ] || printf '\nRestart Firefox for changes to take effect.\n'
 exit "$failed"
 NOVA_SCRIPT_END
 sh "$WORK/platform/install.sh" --uninstall "$@"

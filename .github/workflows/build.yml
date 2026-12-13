@@ -42,6 +42,9 @@ jobs:
       - name: Test Windows standalone files
         shell: powershell
         run: .\tests\windows.ps1
+      - name: Test with official Firefox 162.0
+        shell: powershell
+        run: .\tests\firefox-162.ps1
 
   release:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

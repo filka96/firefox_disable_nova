@@ -80,6 +80,7 @@ fi
 
 failed=0
 found=0
+installed=0
 while IFS= read -r executable; do
   [ -n "$executable" ] || continue
   found=$((found + 1))
@@ -127,8 +128,8 @@ while IFS= read -r executable; do
   cfg_target=$install_root/mozilla.cfg
 
   printf 'Firefox %s: %s\n' "$version" "$install_root"
-  if [ "$MODE" = install ] && [ "$major" -ge 161 ]; then
-    printf 'Status: Firefox 161+ does not support disabling Nova; no changes made.\n'
+  if [ "$MODE" = install ] && [ "$major" -ge 163 ]; then
+    printf 'Status: Firefox 163+ has not been verified; no changes made.\n'
     failed=1
     continue
   fi
@@ -231,10 +232,11 @@ while IFS= read -r executable; do
     printf 'Status: installation failed; prior state restored where possible.\n' >&2
     failed=1
   else
+    installed=1
     printf 'Status: installed. Restart Firefox to apply the change.\n'
   fi
 done < "$TMP_CANDIDATES"
 
 [ "$found" -gt 0 ] || die "No usable Firefox executable was found."
-[ "$MODE" = uninstall ] || printf '\nRestart Firefox for changes to take effect.\n'
+[ "$MODE" = uninstall ] || [ "$installed" -eq 0 ] || printf '\nRestart Firefox for changes to take effect.\n'
 exit "$failed"

@@ -12,7 +12,8 @@ try {
 using System;
 public class FirefoxFixture {
     public static void Main(string[] args) {
-        Console.WriteLine("Mozilla Firefox 160.0");
+        string version = Environment.GetEnvironmentVariable("NOVA_FIXTURE_VERSION") ?? "162.0";
+        Console.WriteLine("Mozilla Firefox " + version);
     }
 }
 '@ -OutputAssembly $firefox -OutputType ConsoleApplication
@@ -51,9 +52,17 @@ public class FirefoxFixture {
     if (Test-Path -LiteralPath (Join-Path $firefoxDir 'mozilla.cfg')) {
         throw 'The installed mozilla.cfg was not removed.'
     }
+
+    $env:NOVA_FIXTURE_VERSION = '163.0'
+    & $env:ComSpec /d /c "call `"$installer`" < nul"
+    if ($LASTEXITCODE -eq 0) { throw 'Unverified Firefox 163 should not be modified.' }
+    if (Test-Path -LiteralPath (Join-Path $firefoxDir 'mozilla.cfg')) {
+        throw 'Unverified Firefox 163 was modified.'
+    }
     Write-Host 'Windows standalone tests passed.'
 } finally {
     Remove-Item Env:\FIREFOX_NOVA_EXECUTABLE -ErrorAction SilentlyContinue
+    Remove-Item Env:\NOVA_FIXTURE_VERSION -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $work) {
         Remove-Item -LiteralPath $work -Recurse -Force
     }
