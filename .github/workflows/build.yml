@@ -1,0 +1,36 @@
+name: Build standalone files
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test build and installers
+        run: sh tests/standalone.sh
+      - name: Verify checked-in artifacts
+        run: |
+          sh build/build.sh "$RUNNER_TEMP/generated"
+          for file in dist/*; do
+            cmp "$file" "$RUNNER_TEMP/generated/$(basename "$file")"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firefox-nova-standalone
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Windows standalone files
+        shell: powershell
+        run: .\tests\windows.ps1

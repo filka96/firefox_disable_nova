@@ -95,17 +95,15 @@ $resources/mozilla.cfg|$CONFIG_DIR/mozilla.cfg"
   IFS='
 '
   preflight_status=0
-  if [ "$MODE" = install ]; then
-    for pair in $targets; do
-      target=${pair%%|*}
-      if [ ! -w "$(dirname "$target")" ] || { [ -e "$target" ] && [ ! -w "$target" ]; }; then
-        printf 'Status: write access required for %s (use an authorized administrator account); no changes made.\n' "$(dirname "$target")"
-        failed=1
-        preflight_status=1
-        break
-      fi
-    done
-  fi
+  for pair in $targets; do
+    target=${pair%%|*}
+    if [ ! -w "$(dirname "$target")" ] || { [ -e "$target" ] && [ ! -w "$target" ]; }; then
+      printf 'Status: write access required for %s; rerun the standalone file with sudo if this is a system installation. No changes made.\n' "$(dirname "$target")"
+      failed=1
+      preflight_status=1
+      break
+    fi
+  done
   install_status=$preflight_status
   changed_autoconfig=0
   changed_cfg=0
@@ -114,7 +112,7 @@ $resources/mozilla.cfg|$CONFIG_DIR/mozilla.cfg"
     target=${pair%%|*}; source=${pair#*|}
     backup=$target.nova-backup; marker=$target.nova-created; managed=$target.nova-managed
     index=$((index + 1))
-    if [ "$MODE" = install ] && [ "$install_status" -ne 0 ]; then
+    if [ "$preflight_status" -ne 0 ]; then
       continue
     fi
     if [ "$MODE" = uninstall ]; then

@@ -44,6 +44,10 @@ function Add-Candidate([System.Collections.ArrayList]$List, [string]$Path) {
 
 function Get-FirefoxCandidates {
     $list = New-Object System.Collections.ArrayList
+    if ($env:FIREFOX_NOVA_EXECUTABLE) {
+        Add-Candidate $list $env:FIREFOX_NOVA_EXECUTABLE
+        return ,$list
+    }
     foreach ($root in @(
         $env:ProgramFiles,
         ${env:ProgramFiles(x86)},
@@ -228,7 +232,7 @@ foreach ($executable in $candidates) {
             throw 'Firefox 161+ no longer supports disabling Nova; no changes made.'
         }
         if (-not (Test-WriteAccess $prefDir) -or -not (Test-WriteAccess $installRoot)) {
-            throw "Write access is required for $prefDir and $installRoot. Use an account authorized to modify this Firefox installation."
+            throw "Write access is required for $prefDir and $installRoot. Right-click the .cmd file and choose Run as administrator, or run PowerShell as an administrator."
         }
 
         if ($Uninstall) {

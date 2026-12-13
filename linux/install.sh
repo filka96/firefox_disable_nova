@@ -6,18 +6,26 @@ PROJECT_DIR=$(dirname "$SCRIPT_DIR")
 CONFIG_DIR=$PROJECT_DIR/config
 VERBOSE=0
 MODE=install
+FIREFOX_EXECUTABLE=
 
 usage() {
-  echo "Usage: $0 [--verbose] [--uninstall]"
+  echo "Usage: $0 [--verbose] [--uninstall] [--firefox PATH]"
 }
 
-for arg in "$@"; do
-  case "$arg" in
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     --verbose) VERBOSE=1 ;;
     --uninstall) MODE=uninstall ;;
+    --firefox)
+      [ "$#" -ge 2 ] || { usage >&2; exit 2; }
+      [ -n "$2" ] || { echo "Error: --firefox requires a non-empty executable path." >&2; exit 2; }
+      FIREFOX_EXECUTABLE=$2
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
+  shift
 done
 
 log() { [ "$VERBOSE" -eq 1 ] && printf '%s\n' "$*" >&2 || :; }
@@ -40,26 +48,30 @@ add_candidate() {
   fi
 }
 
-for name in firefox firefox-esr; do
-  command -v "$name" >/dev/null 2>&1 && add_candidate "$(command -v "$name")"
-done
-
-for candidate in \
-  /usr/lib/firefox/firefox /usr/lib64/firefox/firefox /usr/lib/firefox-esr/firefox-esr \
-  /opt/firefox/firefox /usr/local/firefox/firefox \
-  /snap/firefox/current/usr/lib/firefox/firefox \
-  /var/lib/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox/firefox \
-  "${HOME:-}/.local/share/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox/firefox"
-do
-  add_candidate "$candidate"
-done
-
-if [ -d /proc ]; then
-  for proc_exe in /proc/[0-9]*/exe; do
-    [ -e "$proc_exe" ] || continue
-    running=$(readlink "$proc_exe" 2>/dev/null || :)
-    case "${running##*/}" in firefox|firefox-bin|firefox-esr) add_candidate "$running" ;; esac
+if [ -n "$FIREFOX_EXECUTABLE" ]; then
+  add_candidate "$FIREFOX_EXECUTABLE"
+else
+  for name in firefox firefox-esr; do
+    command -v "$name" >/dev/null 2>&1 && add_candidate "$(command -v "$name")"
   done
+
+  for candidate in \
+    /usr/lib/firefox/firefox /usr/lib64/firefox/firefox /usr/lib/firefox-esr/firefox-esr \
+    /opt/firefox/firefox /usr/local/firefox/firefox \
+    /snap/firefox/current/usr/lib/firefox/firefox \
+    /var/lib/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox/firefox \
+    "${HOME:-}/.local/share/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox/firefox"
+  do
+    add_candidate "$candidate"
+  done
+
+  if [ -d /proc ]; then
+    for proc_exe in /proc/[0-9]*/exe; do
+      [ -e "$proc_exe" ] || continue
+      running=$(readlink "$proc_exe" 2>/dev/null || :)
+      case "${running##*/}" in firefox|firefox-bin|firefox-esr) add_candidate "$running" ;; esac
+    done
+  fi
 fi
 
 if [ ! -s "$TMP_CANDIDATES" ]; then
@@ -115,6 +127,16 @@ while IFS= read -r executable; do
   cfg_target=$install_root/mozilla.cfg
 
   printf 'Firefox %s: %s\n' "$version" "$install_root"
+  if [ "$MODE" = install ] && [ "$major" -ge 161 ]; then
+    printf 'Status: Firefox 161+ does not support disabling Nova; no changes made.\n'
+    failed=1
+    continue
+  fi
+  if [ ! -w "$install_root" ] || [ ! -w "$install_root/defaults/pref" ]; then
+    printf 'Status: write access required for %s and %s; rerun the standalone file with sudo if this is a system installation. No changes made.\n' "$install_root" "$install_root/defaults/pref"
+    failed=1
+    continue
+  fi
   if [ "$MODE" = uninstall ]; then
     for pair in "$autoconfig_target|$CONFIG_DIR/autoconfig.js" "$cfg_target|$CONFIG_DIR/mozilla.cfg"; do
       target=${pair%%|*}; source=${pair#*|}
@@ -144,17 +166,6 @@ while IFS= read -r executable; do
       fi
     done
     [ "$failed" -eq 0 ] && printf 'Status: restored/removed AutoConfig files.\n'
-    continue
-  fi
-
-  if [ "$major" -ge 161 ]; then
-    printf 'Status: Firefox 161+ does not support disabling Nova; no changes made.\n'
-    failed=1
-    continue
-  fi
-  if [ ! -d "$install_root/defaults/pref" ] || [ ! -w "$install_root" ] || [ ! -w "$install_root/defaults/pref" ]; then
-    printf 'Status: write access required for %s and %s (rerun with appropriate privileges); no changes made.\n' "$install_root" "$install_root/defaults/pref"
-    failed=1
     continue
   fi
 
