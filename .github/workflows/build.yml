@@ -2,11 +2,17 @@ name: Build standalone files
 
 on:
   push:
+    branches:
+      - '**'
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: standalone-build-${{ github.ref }}
+  queue: max
 
 jobs:
   build:
@@ -14,7 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test build and installers
-        run: sh tests/standalone.sh
+        run: |
+          sh tests/standalone.sh
+          sh tests/release.sh
       - name: Verify checked-in artifacts
         run: |
           sh build/build.sh "$RUNNER_TEMP/generated"
@@ -34,3 +42,22 @@ jobs:
       - name: Test Windows standalone files
         shell: powershell
         run: .\tests\windows.ps1
+
+  release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: firefox-nova-standalone
+          path: release-files
+      - name: Tag and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh build/publish-release.sh "$GITHUB_SHA" release-files
