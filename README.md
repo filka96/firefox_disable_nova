@@ -59,6 +59,23 @@ output directory as its first argument. It embeds the canonical files from
 `config/` and the platform installer sources. GitHub Actions verifies the
 checked-in files and publishes them as a workflow artifact.
 
+## Automatic releases
+
+After a push to `main`, GitHub Actions builds and checks the files on Linux
+and Windows. Only if both jobs succeed, it creates the next stable tag and
+publishes a GitHub Release containing the six standalone files. Versions start
+at `v0.1.0`; later releases increment the patch component of the highest
+stable `vMAJOR.MINOR.PATCH` tag. Prerelease tags are ignored. Pull requests
+are tested but do not publish releases.
+
+Runs on the same branch are queued; GitHub limits the queue to 100 pending
+runs. A failed run can be retried from Actions or by running the workflow
+manually on `main`. Retrying the same commit reuses its tag and resumes an
+unfinished workflow-created draft; it does not overwrite a published release
+or a draft created elsewhere. The release job needs `contents: write`
+permission to create tags and releases. Repository or organization policies
+may require an administrator to allow that permission for GitHub Actions.
+
 ## Source files
 
 - `config/autoconfig.js` and `config/mozilla.cfg` are shared by all platforms.
