@@ -10,7 +10,56 @@ Mozilla announcements:
 - [Nova preference change](https://connect.mozilla.org/t5/discussions/firefox-s-new-design-your-feedback-and-what-s-changing-in/m-p/147462)
 - [Firefox AutoConfig documentation](https://support.mozilla.org/en-US/kb/customizing-firefox-using-autoconfig)
 
-## Files
+## Standalone files
+
+The `dist/` directory contains one self-contained installer and one
+uninstaller per operating system. Each file includes the shared configuration;
+no other project files, downloads, or additional runtimes are needed.
+
+| Platform | Install | Uninstall |
+| --- | --- | --- |
+| Windows | `install-firefox-nova-windows.cmd` | `uninstall-firefox-nova-windows.cmd` |
+| macOS | `install-firefox-nova-macos.command` | `uninstall-firefox-nova-macos.command` |
+| Linux | `install-firefox-nova-linux.sh` | `uninstall-firefox-nova-linux.sh` |
+
+Download the file for your platform and operation, close Firefox, and open it.
+Restart Firefox afterward. The window shows the result for each detected
+installation and waits for Enter before closing. If your installation needs
+administrator access, the file reports that; it never elevates itself.
+
+- **Windows:** double-click the `.cmd` file. For a system installation that
+  requires administrator access, right-click it and select **Run as
+  administrator**. Windows may show a security warning for downloaded files.
+- **macOS:** double-click the `.command` file. The file must have executable
+  permission; downloading or extracting it may remove that permission. If
+  needed, run `chmod +x /path/to/file.command` in Terminal. Gatekeeper may
+  block this unsigned file; use macOS Privacy & Security settings to approve
+  it only after inspecting and trusting it. For an installation requiring
+  administrator access, run `sudo /path/to/file.command` in Terminal.
+- **Linux:** make the `.sh` file executable (`chmod +x /path/to/file.sh`).
+  Some file managers can run it in a terminal on double-click; others open it
+  as text or require a setting change. If needed, run `/path/to/file.sh` in a
+  terminal instead, or `sudo /path/to/file.sh` for a system installation.
+
+Linux and macOS do not guarantee double-click execution of downloaded scripts:
+desktop settings, file permissions, and OS security policy take precedence.
+Snap/Flatpak and the Firefox version restrictions described below still apply.
+
+## Building
+
+From a POSIX shell on Linux or macOS, run:
+
+```sh
+sh build/build.sh
+sh tests/standalone.sh
+```
+
+The builder creates the six files in `dist/`; it can also take a different
+output directory as its first argument. It embeds the canonical files from
+`config/` and the platform installer sources. GitHub Actions verifies the
+checked-in files and publishes them as a workflow artifact.
+
+## Source files
 
 - `config/autoconfig.js` and `config/mozilla.cfg` are shared by all platforms.
 - `windows/install.ps1` supports Windows PowerShell 5.1.
@@ -19,11 +68,13 @@ Mozilla announcements:
   `defaults/pref` layout.
 
 The scripts look for all installations they can discover, report their
-versions, and handle each instance separately. They do not modify Firefox
-profiles, registry values, or OS configuration. Package-managed immutable
-Snap/Flatpak installations on Linux are reported as unsupported.
+versions, and handle each instance separately. They do not directly edit
+Firefox profiles, registry values, or OS configuration. Firefox may update a
+profile preference when it applies AutoConfig, as described below.
+Package-managed immutable Snap/Flatpak installations on Linux are reported as
+unsupported.
 
-## Run
+## Run from source
 
 Keep the directory structure intact. Close Firefox first. From the project
 directory:
@@ -79,9 +130,15 @@ installer created a file, it records a `.nova-created` marker instead.
 Uninstall restores backups or removes files created by this project. If a
 managed file was edited after installation, the script refuses to replace or
 remove it. Existing unclaimed backups are never overwritten or restored
-automatically. Keep this project directory available until uninstall
-completes; the shared config files are used to verify that managed files have
-not been changed.
+automatically. Standalone uninstallers embed the configuration used to verify
+managed files, so they do not require the project directory. Keep an uninstaller
+from the same build as the installer: a different build may refuse to remove
+files whose embedded configuration has changed.
+
+AutoConfig's `pref()` may also set a preference in Firefox's user profile.
+Uninstall restores installation files but does not restore prior profile
+preferences. If needed, use `about:config` to reset `browser.nova.enabled`
+manually after uninstalling.
 
 ## Detection limits and testing
 
@@ -91,10 +148,14 @@ discovery checks PATH, common installation directories, read-only Mozilla/
 uninstall registry entries, and running Firefox processes. macOS checks
 standard application locations and Spotlight-indexed Firefox.app bundles.
 Linux checks PATH, running processes, and common system/archival locations.
-Unusual custom locations not found by these mechanisms must be added to the
-appropriate script's discovery list.
+For a specific Linux installation, run either standalone `.sh` file with
+`--firefox /path/to/firefox`. On Windows, setting `FIREFOX_NOVA_EXECUTABLE` to
+the full executable path before launching selects just that installation.
+Other unusual locations not found by discovery must be added to the appropriate
+script's discovery list.
 
 The current environment used to prepare this repository is Linux. Shell syntax
 checks and mocked Linux/macOS install, repeat-run, restore, and version-gate
-tests passed. Windows execution and end-to-end testing against Firefox builds
-with the preference present have not been performed.
+tests passed. The Windows standalone test runs in GitHub Actions; Windows
+execution and end-to-end testing against real Firefox builds were not performed
+in the development environment.
