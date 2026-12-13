@@ -55,7 +55,9 @@ public class FirefoxFixture {
 
     $env:NOVA_FIXTURE_VERSION = '163.0'
     & $env:ComSpec /d /c "call `"$installer`" < nul"
-    if ($LASTEXITCODE -eq 0) { throw 'Unverified Firefox 163 should not be modified.' }
+    $unsupportedExitCode = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
+    if ($unsupportedExitCode -eq 0) { throw 'Unverified Firefox 163 should not be modified.' }
     if (Test-Path -LiteralPath (Join-Path $firefoxDir 'mozilla.cfg')) {
         throw 'Unverified Firefox 163 was modified.'
     }
